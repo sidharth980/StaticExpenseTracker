@@ -1,0 +1,28 @@
+.file-upload {
+  position: relative;
+  display: inline-block;
+  cursor: pointer;
+}
+
+.file-upload input[type=file] {
+  position: absolute;
+  left: -9999px;
+}
+
+.file-upload label {
+  background: var(--accent-primary);
+  color: var(--bg-secondary);
+  padding: 10px 20px;
+  border-radius: 8px;
+  display: inline-block;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 14px;
+  transition: all 0.2s ease;
+  border: 1px solid var(--accent-primary);
+}
+
+.file-upload label:hover {
+  background: var(--accent-hover);
+  transform: none;
+}
