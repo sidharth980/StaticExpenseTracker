@@ -1,20 +1,33 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Transaction } from '../types/Transaction';
 import { formatCurrency } from '../utils/currency';
 import '../styles/TransactionList.css';
 
 interface TransactionListProps {
   transactions: Transaction[];
-  onDeleteTransaction: (id: number) => void;
+  onDeleteTransaction: (id: number) => Promise<void>;
 }
 
 export const TransactionList: React.FC<TransactionListProps> = ({ 
   transactions, 
   onDeleteTransaction 
 }) => {
-  const handleDelete = (id: number) => {
+  const [deletingIds, setDeletingIds] = useState<Set<number>>(new Set());
+
+  const handleDelete = async (id: number) => {
     if (window.confirm('Delete this transaction?')) {
-      onDeleteTransaction(id);
+      try {
+        setDeletingIds(prev => new Set(prev).add(id));
+        await onDeleteTransaction(id);
+      } catch (error) {
+        alert(error instanceof Error ? error.message : 'Failed to delete transaction');
+      } finally {
+        setDeletingIds(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(id);
+          return newSet;
+        });
+      }
     }
   };
 
@@ -58,8 +71,9 @@ export const TransactionList: React.FC<TransactionListProps> = ({
             <button 
               className="delete-btn" 
               onClick={() => handleDelete(transaction.id)}
+              disabled={deletingIds.has(transaction.id)}
             >
-              ×
+              {deletingIds.has(transaction.id) ? '...' : '×'}
             </button>
           </div>
         </div>

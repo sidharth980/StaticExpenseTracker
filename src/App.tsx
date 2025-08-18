@@ -21,7 +21,9 @@ function App() {
     totalSpent,
     splitStatus,
     getCategoryTotals,
-    transactionCount
+    transactionCount,
+    loading,
+    error
   } = useTransactions();
 
   const handleDownloadCSV = () => {
@@ -32,6 +34,51 @@ function App() {
     transactions,
     onDownloadCSV: handleDownloadCSV
   });
+
+  if (loading) {
+    return (
+      <div className="container">
+        <div className="header">
+          <div className="header-content">
+            <div className="logo">Expense Tracker</div>
+            <div className="tagline">All Data Stored in Supabase</div>
+          </div>
+          <button className="theme-toggle" onClick={toggleTheme}>
+            {theme === 'light' ? '🌙' : '☀️'} {theme === 'light' ? 'Dark' : 'Light'}
+          </button>
+        </div>
+        <div className="section">
+          <div className="loading-state">
+            <div className="loading-spinner">⏳</div>
+            <p>Loading transactions...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="container">
+        <div className="header">
+          <div className="header-content">
+            <div className="logo">Expense Tracker</div>
+            <div className="tagline">All Data Stored in Supabase</div>
+          </div>
+          <button className="theme-toggle" onClick={toggleTheme}>
+            {theme === 'light' ? '🌙' : '☀️'} {theme === 'light' ? 'Dark' : 'Light'}
+          </button>
+        </div>
+        <div className="section">
+          <div className="error-state">
+            <div className="error-icon">⚠️</div>
+            <p>Error: {error}</p>
+            <p>Please check your Supabase configuration.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="container">
@@ -45,7 +92,7 @@ function App() {
               </span>
             )}
           </div>
-          <div className="tagline">All Data Stored Locally</div>
+          <div className="tagline">All Data Stored in Supabase</div>
         </div>
         <button className="theme-toggle" onClick={toggleTheme}>
           {theme === 'light' ? '🌙' : '☀️'} {theme === 'light' ? 'Dark' : 'Light'}

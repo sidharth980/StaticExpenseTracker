@@ -23,7 +23,7 @@ export type Account =
   | 'Credit Card'
   | 'Debit Card'
   | 'Bank Transfer'
-  | 'Digital Wallet';
+  | 'UPI/Savings';
 
 export interface TransactionFormData {
   date: string;

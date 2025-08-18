@@ -1,93 +1,159 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Transaction, SplitStatus, CategoryTotal } from '../types/Transaction';
+import { transactionService } from '../services/transactionService';
 
 const STORAGE_KEY = 'expense-tracker-data';
 const BACKUP_KEY = 'expense-tracker-backup';
 
 export const useTransactions = () => {
-  const [transactions, setTransactions] = useState<Transaction[]>(() => {
-    // Try to load from main storage first
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try {
-        const parsedStored = JSON.parse(stored);
-        if (Array.isArray(parsedStored)) {
-          return parsedStored;
-        }
-      } catch (error) {
-        console.error('Error parsing stored data:', error);
-      }
-    }
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-    // Fallback to backup recovery (check both localStorage and sessionStorage for migration)
-    const backup = localStorage.getItem(BACKUP_KEY) || sessionStorage.getItem(BACKUP_KEY);
-    if (backup) {
+  // Load transactions from Supabase on component mount
+  useEffect(() => {
+    const loadTransactions = async () => {
       try {
-        const parsedBackup = JSON.parse(backup);
-        if (Array.isArray(parsedBackup) && parsedBackup.length > 0) {
-          // Show recovery option
-          const shouldRecover = window.confirm(
-            `Found ${parsedBackup.length} transaction${parsedBackup.length === 1 ? '' : 's'} from a previous session. Would you like to recover them?`
-          );
-          if (shouldRecover) {
-            localStorage.removeItem(BACKUP_KEY);
-            sessionStorage.removeItem(BACKUP_KEY);
-            return parsedBackup;
+        setLoading(true);
+        setError(null);
+        
+        // First try to load from Supabase
+        const supabaseTransactions = await transactionService.getAllTransactions();
+        
+        // If no transactions in Supabase, check localStorage for migration
+        if (supabaseTransactions.length === 0) {
+          const stored = localStorage.getItem(STORAGE_KEY);
+          const backup = localStorage.getItem(BACKUP_KEY) || sessionStorage.getItem(BACKUP_KEY);
+          
+          let localTransactions: Transaction[] = [];
+          
+          // Try main storage first
+          if (stored) {
+            try {
+              const parsedStored = JSON.parse(stored);
+              if (Array.isArray(parsedStored)) {
+                localTransactions = parsedStored;
+              }
+            } catch (error) {
+              console.error('Error parsing stored data:', error);
+            }
+          }
+          
+          // Try backup if no main storage
+          if (localTransactions.length === 0 && backup) {
+            try {
+              const parsedBackup = JSON.parse(backup);
+              if (Array.isArray(parsedBackup) && parsedBackup.length > 0) {
+                const shouldMigrate = window.confirm(
+                  `Found ${parsedBackup.length} transaction${parsedBackup.length === 1 ? '' : 's'} from localStorage. Would you like to migrate them to Supabase?`
+                );
+                if (shouldMigrate) {
+                  localTransactions = parsedBackup;
+                }
+              }
+            } catch (error) {
+              console.error('Error parsing backup data:', error);
+            }
+          }
+          
+          // Migrate localStorage data to Supabase if found
+          if (localTransactions.length > 0) {
+            const shouldMigrate = localTransactions.length > 0 && !stored ? true : 
+              window.confirm(
+                `Found ${localTransactions.length} transaction${localTransactions.length === 1 ? '' : 's'} in localStorage. Would you like to migrate them to Supabase?`
+              );
+            
+            if (shouldMigrate) {
+              try {
+                const migratedTransactions = await transactionService.importTransactions(
+                  localTransactions.map(({ id, ...transaction }) => transaction)
+                );
+                setTransactions(migratedTransactions);
+                
+                // Clean up localStorage after successful migration
+                localStorage.removeItem(STORAGE_KEY);
+                localStorage.removeItem(BACKUP_KEY);
+                sessionStorage.removeItem(BACKUP_KEY);
+                
+                return;
+              } catch (migrateError) {
+                console.error('Error migrating transactions:', migrateError);
+                setError('Failed to migrate local transactions to Supabase');
+              }
+            }
           }
         }
-      } catch (error) {
-        console.error('Error parsing backup data:', error);
+        
+        setTransactions(supabaseTransactions);
+      } catch (err) {
+        console.error('Error loading transactions:', err);
+        setError(err instanceof Error ? err.message : 'Failed to load transactions');
+      } finally {
+        setLoading(false);
       }
-      localStorage.removeItem(BACKUP_KEY);
-      sessionStorage.removeItem(BACKUP_KEY);
-    }
-    return [];
-  });
+    };
 
-  // Save to local storage whenever transactions change
-  const saveToStorage = useCallback((transactionList: Transaction[]) => {
+    loadTransactions();
+  }, []);
+
+  const addTransaction = useCallback(async (transaction: Omit<Transaction, 'id'>) => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(transactionList));
-    } catch (error) {
-      console.error('Error saving to local storage:', error);
+      setError(null);
+      const newTransaction = await transactionService.addTransaction(transaction);
+      setTransactions(prev => {
+        const updated = [...prev, newTransaction];
+        return updated.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      });
+      return newTransaction;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to add transaction';
+      setError(errorMessage);
+      throw new Error(errorMessage);
     }
   }, []);
 
-  const addTransaction = useCallback((transaction: Omit<Transaction, 'id'>) => {
-    const newTransaction: Transaction = {
-      ...transaction,
-      id: Date.now() + Math.random(), // Simple ID generation
-    };
-    setTransactions(prev => {
-      const updated = [...prev, newTransaction];
-      saveToStorage(updated);
-      return updated;
-    });
-  }, [saveToStorage]);
+  const deleteTransaction = useCallback(async (id: number) => {
+    try {
+      setError(null);
+      await transactionService.deleteTransaction(id);
+      setTransactions(prev => prev.filter(t => t.id !== id));
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to delete transaction';
+      setError(errorMessage);
+      throw new Error(errorMessage);
+    }
+  }, []);
 
-  const deleteTransaction = useCallback((id: number) => {
-    setTransactions(prev => {
-      const updated = prev.filter(t => t.id !== id);
-      saveToStorage(updated);
-      return updated;
-    });
-  }, [saveToStorage]);
+  const clearAllTransactions = useCallback(async () => {
+    try {
+      setError(null);
+      await transactionService.clearAllTransactions();
+      setTransactions([]);
+      // Also clear backup from both storages
+      localStorage.removeItem(BACKUP_KEY);
+      sessionStorage.removeItem(BACKUP_KEY);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to clear transactions';
+      setError(errorMessage);
+      throw new Error(errorMessage);
+    }
+  }, []);
 
-  const clearAllTransactions = useCallback(() => {
-    setTransactions([]);
-    saveToStorage([]);
-    // Also clear backup from both storages
-    localStorage.removeItem(BACKUP_KEY);
-    sessionStorage.removeItem(BACKUP_KEY);
-  }, [saveToStorage]);
-
-  const importTransactions = useCallback((newTransactions: Transaction[]) => {
-    setTransactions(prev => {
-      const updated = [...prev, ...newTransactions];
-      saveToStorage(updated);
-      return updated;
-    });
-  }, [saveToStorage]);
+  const importTransactions = useCallback(async (newTransactions: Omit<Transaction, 'id'>[]) => {
+    try {
+      setError(null);
+      const importedTransactions = await transactionService.importTransactions(newTransactions);
+      setTransactions(prev => {
+        const updated = [...prev, ...importedTransactions];
+        return updated.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+      });
+      return importedTransactions;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to import transactions';
+      setError(errorMessage);
+      throw new Error(errorMessage);
+    }
+  }, []);
 
   // Computed values
   const totalSpent = useMemo(() => {
@@ -145,6 +211,8 @@ export const useTransactions = () => {
     totalSpent,
     splitStatus,
     getCategoryTotals,
-    transactionCount: transactions.length
+    transactionCount: transactions.length,
+    loading,
+    error
   };
 };

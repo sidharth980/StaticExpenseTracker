@@ -13,7 +13,7 @@ export const CATEGORIES: Category[] = [
 
 export const ACCOUNTS: Account[] = [
   'Credit Card',
-  'Digital Wallet', 
+  'UPI/Savings', 
   'Cash', 
   'Debit Card', 
   'Bank Transfer', 

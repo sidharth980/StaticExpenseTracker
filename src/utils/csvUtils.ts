@@ -17,7 +17,7 @@ export const downloadCSV = (transactions: Transaction[], filename?: string) => {
   return true;
 };
 
-export const parseCSV = (file: File): Promise<Transaction[]> => {
+export const parseCSV = (file: File): Promise<Omit<Transaction, 'id'>[]> => {
   return new Promise((resolve, reject) => {
     Papa.parse(file, {
       header: true,
@@ -27,7 +27,6 @@ export const parseCSV = (file: File): Promise<Transaction[]> => {
         try {
           const imported = results.data
             .map((row: any) => ({
-              id: row.id || Date.now() + Math.random(),
               date: row.date,
               description: row.description || undefined,
               amount: parseFloat(row.amount),
@@ -35,7 +34,7 @@ export const parseCSV = (file: File): Promise<Transaction[]> => {
               account: row.account,
               isSplit: row.isSplit === true || row.isSplit === 'true'
             }))
-            .filter((t: any) => t.date && !isNaN(t.amount) && t.category && t.account) as Transaction[];
+            .filter((t: any) => t.date && !isNaN(t.amount) && t.category && t.account) as Omit<Transaction, 'id'>[];
           
           resolve(imported);
         } catch (error) {
