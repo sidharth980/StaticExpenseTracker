@@ -1,17 +1,25 @@
 import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Transaction, SplitStatus, CategoryTotal } from '../types/Transaction';
 import { transactionService } from '../services/transactionService';
+import { useAuth } from '../contexts/AuthContext';
 
 const STORAGE_KEY = 'expense-tracker-data';
 const BACKUP_KEY = 'expense-tracker-backup';
 
 export const useTransactions = () => {
+  const { user } = useAuth();
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Load transactions from Supabase on component mount
+  // Load transactions from Supabase when user is authenticated
   useEffect(() => {
+    if (!user) {
+      setTransactions([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     const loadTransactions = async () => {
       try {
         setLoading(true);
@@ -94,7 +102,7 @@ export const useTransactions = () => {
     };
 
     loadTransactions();
-  }, []);
+  }, [user]);
 
   const addTransaction = useCallback(async (transaction: Omit<Transaction, 'id'>) => {
     try {

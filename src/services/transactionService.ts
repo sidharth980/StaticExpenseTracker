@@ -9,6 +9,7 @@ export interface TransactionRow {
   category: string;
   account: string;
   is_split: boolean;
+  user_id: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -24,8 +25,8 @@ const mapRowToTransaction = (row: TransactionRow): Transaction => ({
   isSplit: row.is_split,
 });
 
-// Convert Transaction to database row
-const mapTransactionToRow = (transaction: Omit<Transaction, 'id'>): Omit<TransactionRow, 'id' | 'created_at' | 'updated_at'> => ({
+// Convert Transaction to database row (user_id will be set by trigger)
+const mapTransactionToRow = (transaction: Omit<Transaction, 'id'>): Omit<TransactionRow, 'id' | 'user_id' | 'created_at' | 'updated_at'> => ({
   date: transaction.date,
   description: transaction.description,
   amount: transaction.amount,
@@ -34,9 +35,22 @@ const mapTransactionToRow = (transaction: Omit<Transaction, 'id'>): Omit<Transac
   is_split: transaction.isSplit,
 });
 
+// Helper function to check if user is authenticated
+const checkAuth = async () => {
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (error) {
+    throw new Error(`Authentication error: ${error.message}`);
+  }
+  if (!user) {
+    throw new Error('You must be logged in to access transactions');
+  }
+  return user;
+};
+
 export const transactionService = {
-  // Get all transactions
+  // Get all transactions for the authenticated user
   async getAllTransactions(): Promise<Transaction[]> {
+    await checkAuth(); // Ensure user is authenticated
     const { data, error } = await supabase
       .from('transactions')
       .select('*')
@@ -49,8 +63,10 @@ export const transactionService = {
     return data.map(mapRowToTransaction);
   },
 
-  // Add a new transaction
+  // Add a new transaction for the authenticated user
   async addTransaction(transaction: Omit<Transaction, 'id'>): Promise<Transaction> {
+    await checkAuth(); // Ensure user is authenticated
+    
     const { data, error } = await supabase
       .from('transactions')
       .insert([mapTransactionToRow(transaction)])
@@ -64,9 +80,11 @@ export const transactionService = {
     return mapRowToTransaction(data);
   },
 
-  // Update a transaction
+  // Update a transaction (user can only update their own transactions due to RLS)
   async updateTransaction(id: number, updates: Partial<Omit<Transaction, 'id'>>): Promise<Transaction> {
-    const updateData: Partial<Omit<TransactionRow, 'id' | 'created_at' | 'updated_at'>> = {};
+    await checkAuth(); // Ensure user is authenticated
+    
+    const updateData: Partial<Omit<TransactionRow, 'id' | 'user_id' | 'created_at' | 'updated_at'>> = {};
     
     if (updates.date) updateData.date = updates.date;
     if (updates.description !== undefined) updateData.description = updates.description;
@@ -89,8 +107,10 @@ export const transactionService = {
     return mapRowToTransaction(data);
   },
 
-  // Delete a transaction
+  // Delete a transaction (user can only delete their own transactions due to RLS)
   async deleteTransaction(id: number): Promise<void> {
+    await checkAuth(); // Ensure user is authenticated
+    
     const { error } = await supabase
       .from('transactions')
       .delete()
@@ -101,8 +121,10 @@ export const transactionService = {
     }
   },
 
-  // Clear all transactions
+  // Clear all transactions for the authenticated user
   async clearAllTransactions(): Promise<void> {
+    await checkAuth(); // Ensure user is authenticated
+    
     const { error } = await supabase
       .from('transactions')
       .delete()
@@ -113,8 +135,10 @@ export const transactionService = {
     }
   },
 
-  // Bulk import transactions
+  // Bulk import transactions for the authenticated user
   async importTransactions(transactions: Omit<Transaction, 'id'>[]): Promise<Transaction[]> {
+    await checkAuth(); // Ensure user is authenticated
+    
     const { data, error } = await supabase
       .from('transactions')
       .insert(transactions.map(mapTransactionToRow))
@@ -127,8 +151,10 @@ export const transactionService = {
     return data.map(mapRowToTransaction);
   },
 
-  // Get transactions by date range
+  // Get transactions by date range for the authenticated user
   async getTransactionsByDateRange(startDate: string, endDate: string): Promise<Transaction[]> {
+    await checkAuth(); // Ensure user is authenticated
+    
     const { data, error } = await supabase
       .from('transactions')
       .select('*')
@@ -143,8 +169,10 @@ export const transactionService = {
     return data.map(mapRowToTransaction);
   },
 
-  // Get transactions by category
+  // Get transactions by category for the authenticated user
   async getTransactionsByCategory(category: string): Promise<Transaction[]> {
+    await checkAuth(); // Ensure user is authenticated
+    
     const { data, error } = await supabase
       .from('transactions')
       .select('*')
