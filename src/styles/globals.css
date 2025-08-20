@@ -58,6 +58,12 @@ body {
   max-width: 900px;
   margin: 0 auto;
   padding: 40px 20px;
+  padding-left: 70px; /* Account for hamburger menu */
+}
+
+.main-content {
+  width: 100%;
+  margin: 0 auto;
 }
 
 /* Header */
@@ -448,18 +454,38 @@ body {
 /* Mobile Responsiveness */
 @media (max-width: 768px) {
   body {
-    padding: 10px;
+    padding: 0;
   }
   
   .container {
     max-width: 100%;
-    padding: 20px 10px;
+    padding: 20px 15px;
+    padding-top: 70px; /* Top padding instead of left for hamburger menu */
   }
   
   .header {
     flex-direction: column;
     gap: 16px;
-    align-items: flex-start;
+    align-items: center;
+  }
+
+  .header-top {
+    width: 100%;
+    position: relative;
+    height: 60px;
+    display: flex;
+    align-items: center;
+  }
+
+  .header-content {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
   }
   
   .logo {
@@ -471,9 +497,9 @@ body {
   }
   
   .theme-toggle {
-    align-self: flex-end;
     padding: 6px 10px;
     font-size: 12px;
+    flex-shrink: 0;
   }
   
   .stats-section {
@@ -542,17 +568,37 @@ body {
   }
 }
 
-/*@media (max-width: 480px) {
+@media (max-width: 480px) {
   body {
-    padding: 5px;
+    padding: 0;
   }
   
   .container {
-    padding: 15px 5px;
+    padding: 15px 10px;
+    padding-top: 60px; /* Top padding for smaller hamburger menu */
   }
   
   .header {
     gap: 12px;
+  }
+
+  .header-top {
+    width: 100%;
+    position: relative;
+    height: 60px;
+    display: flex;
+    align-items: center;
+  }
+
+  .header-content {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: center;
   }
   
   .logo {
@@ -632,7 +678,7 @@ body {
   .toggle-input:checked + .toggle-slider:before {
     transform: translateX(16px);
   }
-  
+}
   /* Stack form buttons vertically on very small screens */
 /*  .form-buttons {
     flex-direction: column;
